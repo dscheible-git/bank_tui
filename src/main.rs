@@ -8,8 +8,9 @@ use crossterm::{
 };
 use ratatui::{
     backend::CrosstermBackend,
-    layout::{Constraint, Direction, Layout, Rect},
+    layout::{Alignment, Constraint, Direction, Layout, Rect},
     style::{Color, Modifier, Style},
+    text::Line,
     widgets::{Block, Borders, Cell, Clear, List, ListItem, ListState, Paragraph, Row, Table, TableState, Tabs},
     Terminal,
 };
@@ -1299,7 +1300,15 @@ fn render_list_tab(f: &mut ratatui::Frame, app: &mut App, area: Rect) {
 
     let header_cells: Vec<Cell> = all_headers
         .iter()
-        .map(|h| Cell::from(*h).style(Style::default().fg(Color::Cyan).add_modifier(Modifier::BOLD)))
+        .enumerate()
+        .map(|(i, h)| {
+            if i == 3 {
+                Cell::from(Line::from(*h).alignment(Alignment::Right))
+                    .style(Style::default().fg(Color::Cyan).add_modifier(Modifier::BOLD))
+            } else {
+                Cell::from(*h).style(Style::default().fg(Color::Cyan).add_modifier(Modifier::BOLD))
+            }
+        })
         .collect();
 
     let visible_headers = slice_cells(header_cells, app.scroll_x_tab0);
@@ -1317,7 +1326,8 @@ fn render_list_tab(f: &mut ratatui::Frame, app: &mut App, area: Rect) {
             } else {
                 Color::Green
             })),
-            Cell::from(amount_str).style(Style::default().fg(Color::Red)),
+            Cell::from(Line::from(amount_str).alignment(Alignment::Right))
+                .style(Style::default().fg(Color::Red)),
             Cell::from(tx.text.clone()),
             Cell::from(tx.purpose.clone()),
         ];
