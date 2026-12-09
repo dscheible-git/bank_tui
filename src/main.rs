@@ -2,7 +2,7 @@ mod report;
 
 use chrono::NaiveDate;
 use crossterm::{
-    event::{self, Event, KeyCode},
+    event::{self, Event, KeyCode, KeyModifiers},
     execute,
     terminal::{disable_raw_mode, enable_raw_mode, EnterAlternateScreen, LeaveAlternateScreen},
 };
@@ -319,6 +319,13 @@ enum InputMode {
 enum MappingSource {
     Payee,
     Purpose,
+}
+
+fn is_backspace_key(key: &event::KeyEvent) -> bool {
+    matches!(key.code, KeyCode::Backspace)
+        || matches!(key.code, KeyCode::Char(c) if c == '\u{8}' || c == '\u{7f}')
+        || (key.modifiers.contains(KeyModifiers::CONTROL)
+            && matches!(key.code, KeyCode::Char('h')))
 }
 
 struct App {
@@ -965,7 +972,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                             app.input_buffer.clear();
                             app.input_mode = InputMode::MappingCategorySelect;
                         }
-                        KeyCode::Backspace => { app.input_buffer.pop(); }
+                        _ if is_backspace_key(&key) => { app.input_buffer.pop(); }
                         KeyCode::Char(c) => { app.input_buffer.push(c); }
                         _ => {}
                     }
@@ -978,7 +985,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                             app.input_mode = InputMode::Normal;
                         }
                         KeyCode::Esc => app.input_mode = InputMode::Normal,
-                        KeyCode::Backspace => { app.input_buffer.pop(); }
+                        _ if is_backspace_key(&key) => { app.input_buffer.pop(); }
                         KeyCode::Char(c) => { app.input_buffer.push(c); }
                         _ => {}
                     }
@@ -1024,7 +1031,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                             app.input_buffer.clear();
                             app.input_mode = InputMode::FilterMenu;
                         }
-                        KeyCode::Backspace => { app.input_buffer.pop(); }
+                        _ if is_backspace_key(&key) => { app.input_buffer.pop(); }
                         KeyCode::Char(c) => { app.input_buffer.push(c); }
                         _ => {}
                     }
@@ -1213,7 +1220,7 @@ fn render_filter_category_popup(f: &mut ratatui::Frame, app: &mut App) {
     items.extend(categories.iter().map(|c| ListItem::new(c.clone())));
 
     let list = List::new(items)
-        .block(Block::default().borders(Borders::ALL).title(" Buchungsliste filtern | j/k Enter | Esc "))
+        .block(Block::default().borders(Borders::ALL).title(" Buchungsliste filtern | j/k oder ↑/↓, Enter | Esc "))
         .highlight_style(Style::default().bg(Color::DarkGray).add_modifier(Modifier::BOLD))
         .highlight_symbol("▶ ");
 

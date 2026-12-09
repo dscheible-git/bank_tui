@@ -1,0 +1,2 @@
+I want you to fix a bug:
+The f key opens a filter menu. The first filter is called "Textsuche". When I enter a word and press backspace, then an "h" is added to the search text. I want to use the backspace key to delete the last letter
