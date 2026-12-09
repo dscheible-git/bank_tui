@@ -1312,7 +1312,11 @@ fn render_list_tab(f: &mut ratatui::Frame, app: &mut App, area: Rect) {
         let all_row_cells = vec![
             Cell::from(tx.buchung.clone()),
             Cell::from(tx.payee.clone()),
-            Cell::from(tx.category.clone()).style(Style::default().fg(Color::Yellow)),
+            Cell::from(tx.category.clone()).style(Style::default().fg(if tx.category == "Unkategorisiert" {
+                Color::Yellow
+            } else {
+                Color::Green
+            })),
             Cell::from(amount_str).style(Style::default().fg(Color::Red)),
             Cell::from(tx.text.clone()),
             Cell::from(tx.purpose.clone()),

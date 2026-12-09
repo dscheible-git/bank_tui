@@ -1,0 +1,2 @@
+Die Spalte Kategorie wird in brauner Farbe dargestellt.
+Ich möchte, dass die Zelle nur in braun dargestellt wird, falls es unkategorisiert ist. Wenn es kategorisiert ist soll die Zelle grün sein.
