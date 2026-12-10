@@ -10,7 +10,10 @@ use ratatui::{
     backend::CrosstermBackend,
     layout::{Constraint, Direction, Layout, Rect},
     style::{Color, Modifier, Style},
-    widgets::{Block, Borders, Cell, Clear, List, ListItem, ListState, Paragraph, Row, Table, TableState, Tabs},
+    widgets::{
+        Block, Borders, Cell, Clear, List, ListItem, ListState, Paragraph, Row, Table, TableState,
+        Tabs,
+    },
     Terminal,
 };
 use serde::{Deserialize, Serialize};
@@ -127,7 +130,8 @@ fn category_style(category: &str) -> Style {
 }
 
 fn load_transactions_from_folder<P: AsRef<Path>>(dir: P, config: &Config) -> Vec<Transaction> {
-    let mut seen_records: std::collections::HashMap<String, String> = std::collections::HashMap::new();
+    let mut seen_records: std::collections::HashMap<String, String> =
+        std::collections::HashMap::new();
     let mut transactions = Vec::new();
 
     let entries = match fs::read_dir(dir) {
@@ -191,7 +195,10 @@ fn load_transactions_from_folder<P: AsRef<Path>>(dir: P, config: &Config) -> Vec
         let find_col = |keywords: &[&str]| -> Option<usize> {
             for (i, h) in headers.iter().enumerate() {
                 let h_lower = h.to_lowercase();
-                if keywords.iter().any(|kw| h_lower.contains(&kw.to_lowercase())) {
+                if keywords
+                    .iter()
+                    .any(|kw| h_lower.contains(&kw.to_lowercase()))
+                {
                     return Some(i);
                 }
             }
@@ -223,7 +230,11 @@ fn load_transactions_from_folder<P: AsRef<Path>>(dir: P, config: &Config) -> Vec
                 }
             };
 
-            let current_raw_line = record.iter().map(|s| s.to_string()).collect::<Vec<String>>().join(";");
+            let current_raw_line = record
+                .iter()
+                .map(|s| s.to_string())
+                .collect::<Vec<String>>()
+                .join(";");
 
             let get_col = |idx_opt: Option<usize>| -> String {
                 idx_opt
@@ -245,14 +256,21 @@ fn load_transactions_from_folder<P: AsRef<Path>>(dir: P, config: &Config) -> Vec
                 continue;
             }
 
-            let dedup_key = format!("{}|{}|{}|{}|{}|{}", buchung, payee, text, purpose, amount_str, currency);
-            
+            let dedup_key = format!(
+                "{}|{}|{}|{}|{}|{}",
+                buchung, payee, text, purpose, amount_str, currency
+            );
+
             if seen_records.contains_key(&dedup_key) {
                 continue;
             }
             seen_records.insert(dedup_key, current_raw_line.clone());
 
-            if config.ignore_payees.iter().any(|p| payee.to_lowercase().contains(&p.to_lowercase())) {
+            if config
+                .ignore_payees
+                .iter()
+                .any(|p| payee.to_lowercase().contains(&p.to_lowercase()))
+            {
                 continue;
             }
 
@@ -462,7 +480,8 @@ impl App {
         } else {
             let current = self.table_state.selected().unwrap_or(0);
             if current >= self.filtered_transactions.len() {
-                self.table_state.select(Some(self.filtered_transactions.len() - 1));
+                self.table_state
+                    .select(Some(self.filtered_transactions.len() - 1));
             } else {
                 self.table_state.select(Some(current));
             }
@@ -487,7 +506,13 @@ impl App {
     fn prev_filter_menu_item(&mut self) {
         let len = FILTER_MENU_ITEMS.len();
         let i = match self.filter_menu_state.selected() {
-            Some(i) => if i == 0 { len - 1 } else { i - 1 },
+            Some(i) => {
+                if i == 0 {
+                    len - 1
+                } else {
+                    i - 1
+                }
+            }
             None => 0,
         };
         self.filter_menu_state.select(Some(i));
@@ -515,25 +540,37 @@ impl App {
     fn start_min_amount_filter(&mut self) {
         self.filter_menu_state.select(Some(1));
         self.input_mode = InputMode::FilterMinAmount;
-        self.input_buffer = self.filter_min_amount.map(|v| v.to_string()).unwrap_or_default();
+        self.input_buffer = self
+            .filter_min_amount
+            .map(|v| v.to_string())
+            .unwrap_or_default();
     }
 
     fn start_max_amount_filter(&mut self) {
         self.filter_menu_state.select(Some(2));
         self.input_mode = InputMode::FilterMaxAmount;
-        self.input_buffer = self.filter_max_amount.map(|v| v.to_string()).unwrap_or_default();
+        self.input_buffer = self
+            .filter_max_amount
+            .map(|v| v.to_string())
+            .unwrap_or_default();
     }
 
     fn start_start_date_filter(&mut self) {
         self.filter_menu_state.select(Some(3));
         self.input_mode = InputMode::FilterStartDate;
-        self.input_buffer = self.filter_start_date.map(|d| d.format("%d.%m.%Y").to_string()).unwrap_or_default();
+        self.input_buffer = self
+            .filter_start_date
+            .map(|d| d.format("%d.%m.%Y").to_string())
+            .unwrap_or_default();
     }
 
     fn start_end_date_filter(&mut self) {
         self.filter_menu_state.select(Some(4));
         self.input_mode = InputMode::FilterEndDate;
-        self.input_buffer = self.filter_end_date.map(|d| d.format("%d.%m.%Y").to_string()).unwrap_or_default();
+        self.input_buffer = self
+            .filter_end_date
+            .map(|d| d.format("%d.%m.%Y").to_string())
+            .unwrap_or_default();
     }
 
     fn filter_menu_values(&self) -> [String; 6] {
@@ -555,7 +592,9 @@ impl App {
             self.filter_end_date
                 .map(|d| d.format("%d.%m.%Y").to_string())
                 .unwrap_or_else(|| "-".to_string()),
-            self.filter_category.clone().unwrap_or_else(|| "Alle".to_string()),
+            self.filter_category
+                .clone()
+                .unwrap_or_else(|| "Alle".to_string()),
         ]
     }
 
@@ -604,7 +643,13 @@ impl App {
     fn prev_filter_category(&mut self) {
         let len = self.category_filter_options().len() + 1;
         let i = match self.filter_category_state.selected() {
-            Some(i) => if i == 0 { len - 1 } else { i - 1 },
+            Some(i) => {
+                if i == 0 {
+                    len - 1
+                } else {
+                    i - 1
+                }
+            }
             None => 0,
         };
         self.filter_category_state.select(Some(i));
@@ -627,13 +672,19 @@ impl App {
     }
 
     fn prev_tab(&mut self) {
-        self.tab_index = if self.tab_index == 0 { 2 } else { self.tab_index - 1 };
+        self.tab_index = if self.tab_index == 0 {
+            2
+        } else {
+            self.tab_index - 1
+        };
     }
 
     fn next_row(&mut self) {
         match self.tab_index {
             0 => {
-                if self.filtered_transactions.is_empty() { return; }
+                if self.filtered_transactions.is_empty() {
+                    return;
+                }
                 let i = match self.table_state.selected() {
                     Some(i) => (i + 1) % self.filtered_transactions.len(),
                     None => 0,
@@ -649,9 +700,17 @@ impl App {
     fn prev_row(&mut self) {
         match self.tab_index {
             0 => {
-                if self.filtered_transactions.is_empty() { return; }
+                if self.filtered_transactions.is_empty() {
+                    return;
+                }
                 let i = match self.table_state.selected() {
-                    Some(i) => if i == 0 { self.filtered_transactions.len() - 1 } else { i - 1 },
+                    Some(i) => {
+                        if i == 0 {
+                            self.filtered_transactions.len() - 1
+                        } else {
+                            i - 1
+                        }
+                    }
                     None => 0,
                 };
                 self.table_state.select(Some(i));
@@ -683,7 +742,9 @@ impl App {
     fn save_and_reapply_mapping(&mut self) {
         let kw = self.mapping_keyword.trim().to_string();
         let cat = self.mapping_category.trim().to_string();
-        if kw.is_empty() || cat.is_empty() { return; }
+        if kw.is_empty() || cat.is_empty() {
+            return;
+        }
 
         let keywords = self.config.categories.entry(cat).or_default();
         if !keywords.iter().any(|k| k.eq_ignore_ascii_case(&kw)) {
@@ -800,7 +861,13 @@ impl App {
     fn prev_mapping_category(&mut self) {
         let len = self.config.categories.len() + 1;
         let i = match self.mapping_category_state.selected() {
-            Some(i) => if i == 0 { len - 1 } else { i - 1 },
+            Some(i) => {
+                if i == 0 {
+                    len - 1
+                } else {
+                    i - 1
+                }
+            }
             None => 0,
         };
         self.mapping_category_state.select(Some(i));
@@ -905,28 +972,34 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         }
         if let Event::Key(key) = event::read()? {
             match app.input_mode {
-                InputMode::MappingSourceSelect => {
-                    match key.code {
-                        KeyCode::Char('a') | KeyCode::Char('1') => {
-                            if let Some(idx) = app.table_state.selected() {
-                                if let Some(tx) = app.filtered_transactions.get(idx).cloned() {
-                                    app.start_mapping(MappingSource::Payee, tx.payee.clone(), &tx.category);
-                                }
+                InputMode::MappingSourceSelect => match key.code {
+                    KeyCode::Char('a') | KeyCode::Char('1') => {
+                        if let Some(idx) = app.table_state.selected() {
+                            if let Some(tx) = app.filtered_transactions.get(idx).cloned() {
+                                app.start_mapping(
+                                    MappingSource::Payee,
+                                    tx.payee.clone(),
+                                    &tx.category,
+                                );
                             }
                         }
-                        KeyCode::Char('v') | KeyCode::Char('2') => {
-                            if let Some(idx) = app.table_state.selected() {
-                                if let Some(tx) = app.filtered_transactions.get(idx).cloned() {
-                                    app.start_mapping(MappingSource::Purpose, tx.purpose.clone(), &tx.category);
-                                }
-                            }
-                        }
-                        KeyCode::Esc => {
-                            app.input_mode = InputMode::Normal;
-                        }
-                        _ => {}
                     }
-                }
+                    KeyCode::Char('v') | KeyCode::Char('2') => {
+                        if let Some(idx) = app.table_state.selected() {
+                            if let Some(tx) = app.filtered_transactions.get(idx).cloned() {
+                                app.start_mapping(
+                                    MappingSource::Purpose,
+                                    tx.purpose.clone(),
+                                    &tx.category,
+                                );
+                            }
+                        }
+                    }
+                    KeyCode::Esc => {
+                        app.input_mode = InputMode::Normal;
+                    }
+                    _ => {}
+                },
                 InputMode::MappingCategorySelect => {
                     match key.code {
                         KeyCode::Char('j') | KeyCode::Down => app.next_mapping_category(),
@@ -940,7 +1013,8 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                             app.input_mode = InputMode::MappingCategoryName;
                         }
                         KeyCode::Enter => {
-                            let categories: Vec<String> = app.config.categories.keys().cloned().collect();
+                            let categories: Vec<String> =
+                                app.config.categories.keys().cloned().collect();
                             if let Some(idx) = app.mapping_category_state.selected() {
                                 if idx < categories.len() {
                                     app.mapping_category = categories[idx].clone();
@@ -959,105 +1033,115 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                         _ => {}
                     }
                 }
-                InputMode::MappingCategoryName => {
-                    match key.code {
-                        KeyCode::Enter => {
-                            let name = app.input_buffer.trim().to_string();
-                            if !name.is_empty() {
-                                app.mapping_category = name;
-                                app.input_buffer = app.mapping_keyword.clone();
-                                app.input_mode = InputMode::MappingKeyword;
+                InputMode::MappingCategoryName => match key.code {
+                    KeyCode::Enter => {
+                        let name = app.input_buffer.trim().to_string();
+                        if !name.is_empty() {
+                            app.mapping_category = name;
+                            app.input_buffer = app.mapping_keyword.clone();
+                            app.input_mode = InputMode::MappingKeyword;
+                        }
+                    }
+                    KeyCode::Esc => {
+                        app.input_buffer.clear();
+                        app.input_mode = InputMode::MappingCategorySelect;
+                    }
+                    KeyCode::Backspace => {
+                        app.input_buffer.pop();
+                    }
+                    KeyCode::Char(c) => {
+                        app.input_buffer.push(c);
+                    }
+                    _ => {}
+                },
+                InputMode::MappingKeyword => match key.code {
+                    KeyCode::Enter => {
+                        app.mapping_keyword = std::mem::take(&mut app.input_buffer);
+                        app.save_and_reapply_mapping();
+                        app.input_mode = InputMode::Normal;
+                    }
+                    KeyCode::Esc => app.input_mode = InputMode::Normal,
+                    KeyCode::Backspace => {
+                        app.input_buffer.pop();
+                    }
+                    KeyCode::Char(c) => {
+                        app.input_buffer.push(c);
+                    }
+                    _ => {}
+                },
+                InputMode::FilterMenu => match key.code {
+                    KeyCode::Char('j') | KeyCode::Down => app.next_filter_menu_item(),
+                    KeyCode::Char('k') | KeyCode::Up => app.prev_filter_menu_item(),
+                    KeyCode::Enter => app.select_filter_menu_item(),
+                    KeyCode::Esc => app.input_mode = InputMode::Normal,
+                    _ => {}
+                },
+                InputMode::FilterCategorySelect => match key.code {
+                    KeyCode::Char('j') | KeyCode::Down => app.next_filter_category(),
+                    KeyCode::Char('k') | KeyCode::Up => app.prev_filter_category(),
+                    KeyCode::Enter => app.select_filter_category(),
+                    KeyCode::Esc => app.input_mode = InputMode::FilterMenu,
+                    _ => {}
+                },
+                InputMode::SearchText
+                | InputMode::FilterMinAmount
+                | InputMode::FilterMaxAmount
+                | InputMode::FilterStartDate
+                | InputMode::FilterEndDate => match key.code {
+                    KeyCode::Enter => {
+                        let input = std::mem::take(&mut app.input_buffer);
+                        match app.input_mode {
+                            InputMode::SearchText => app.filter_search = input,
+                            InputMode::FilterMinAmount => {
+                                app.filter_min_amount = input.parse().ok()
                             }
-                        }
-                        KeyCode::Esc => {
-                            app.input_buffer.clear();
-                            app.input_mode = InputMode::MappingCategorySelect;
-                        }
-                        KeyCode::Backspace => { app.input_buffer.pop(); }
-                        KeyCode::Char(c) => { app.input_buffer.push(c); }
-                        _ => {}
-                    }
-                }
-                InputMode::MappingKeyword => {
-                    match key.code {
-                        KeyCode::Enter => {
-                            app.mapping_keyword = std::mem::take(&mut app.input_buffer);
-                            app.save_and_reapply_mapping();
-                            app.input_mode = InputMode::Normal;
-                        }
-                        KeyCode::Esc => app.input_mode = InputMode::Normal,
-                        KeyCode::Backspace => { app.input_buffer.pop(); }
-                        KeyCode::Char(c) => { app.input_buffer.push(c); }
-                        _ => {}
-                    }
-                }
-                InputMode::FilterMenu => {
-                    match key.code {
-                        KeyCode::Char('j') | KeyCode::Down => app.next_filter_menu_item(),
-                        KeyCode::Char('k') | KeyCode::Up => app.prev_filter_menu_item(),
-                        KeyCode::Enter => app.select_filter_menu_item(),
-                        KeyCode::Esc => app.input_mode = InputMode::Normal,
-                        _ => {}
-                    }
-                }
-                InputMode::FilterCategorySelect => {
-                    match key.code {
-                        KeyCode::Char('j') | KeyCode::Down => app.next_filter_category(),
-                        KeyCode::Char('k') | KeyCode::Up => app.prev_filter_category(),
-                        KeyCode::Enter => app.select_filter_category(),
-                        KeyCode::Esc => app.input_mode = InputMode::FilterMenu,
-                        _ => {}
-                    }
-                }
-                InputMode::SearchText | InputMode::FilterMinAmount | InputMode::FilterMaxAmount | InputMode::FilterStartDate | InputMode::FilterEndDate => {
-                    match key.code {
-                        KeyCode::Enter => {
-                            let input = std::mem::take(&mut app.input_buffer);
-                            match app.input_mode {
-                                InputMode::SearchText => app.filter_search = input,
-                                InputMode::FilterMinAmount => app.filter_min_amount = input.parse().ok(),
-                                InputMode::FilterMaxAmount => app.filter_max_amount = input.parse().ok(),
-                                InputMode::FilterStartDate => {
-                                    app.filter_start_date = NaiveDate::parse_from_str(&input, "%d.%m.%Y").ok();
-                                }
-                                InputMode::FilterEndDate => {
-                                    app.filter_end_date = NaiveDate::parse_from_str(&input, "%d.%m.%Y").ok();
-                                }
-                                _ => {}
+                            InputMode::FilterMaxAmount => {
+                                app.filter_max_amount = input.parse().ok()
                             }
-                            app.apply_filters();
-                            app.input_mode = InputMode::FilterMenu;
+                            InputMode::FilterStartDate => {
+                                app.filter_start_date =
+                                    NaiveDate::parse_from_str(&input, "%d.%m.%Y").ok();
+                            }
+                            InputMode::FilterEndDate => {
+                                app.filter_end_date =
+                                    NaiveDate::parse_from_str(&input, "%d.%m.%Y").ok();
+                            }
+                            _ => {}
                         }
-                        KeyCode::Esc => {
-                            app.input_buffer.clear();
-                            app.input_mode = InputMode::FilterMenu;
-                        }
-                        KeyCode::Backspace => { app.input_buffer.pop(); }
-                        KeyCode::Char(c) => { app.input_buffer.push(c); }
-                        _ => {}
+                        app.apply_filters();
+                        app.input_mode = InputMode::FilterMenu;
                     }
-                }
-                InputMode::Normal => {
-                    match key.code {
-                        KeyCode::Char('q') => break,
-                        KeyCode::Char('l') => app.scroll_right(),
-                        KeyCode::Char('h') => app.scroll_left(),
-                        KeyCode::Char('j') => app.next_row(),
-                        KeyCode::Char('k') => app.prev_row(),
-                        KeyCode::Tab | KeyCode::Right => app.next_tab(),
-                        KeyCode::Left => app.prev_tab(),
-                        KeyCode::Char(']') => app.next_tab(),
-                        KeyCode::Char('[') => app.prev_tab(),
-                        KeyCode::Char('f') | KeyCode::Char('F') => app.start_filter_menu(),
-                        KeyCode::Char('r') => app.refresh_report(),
-                        KeyCode::Char('m')
-                            if app.tab_index == 0 && !app.filtered_transactions.is_empty() =>
-                        {
-                            app.input_mode = InputMode::MappingSourceSelect;
-                        }
-                        _ => {}
+                    KeyCode::Esc => {
+                        app.input_buffer.clear();
+                        app.input_mode = InputMode::FilterMenu;
                     }
-                }
+                    KeyCode::Backspace => {
+                        app.input_buffer.pop();
+                    }
+                    KeyCode::Char(c) => {
+                        app.input_buffer.push(c);
+                    }
+                    _ => {}
+                },
+                InputMode::Normal => match key.code {
+                    KeyCode::Char('q') => break,
+                    KeyCode::Char('l') => app.scroll_right(),
+                    KeyCode::Char('h') => app.scroll_left(),
+                    KeyCode::Char('j') => app.next_row(),
+                    KeyCode::Char('k') => app.prev_row(),
+                    KeyCode::Tab | KeyCode::Right => app.next_tab(),
+                    KeyCode::Left => app.prev_tab(),
+                    KeyCode::Char(']') => app.next_tab(),
+                    KeyCode::Char('[') => app.prev_tab(),
+                    KeyCode::Char('f') | KeyCode::Char('F') => app.start_filter_menu(),
+                    KeyCode::Char('r') => app.refresh_report(),
+                    KeyCode::Char('m')
+                        if app.tab_index == 0 && !app.filtered_transactions.is_empty() =>
+                    {
+                        app.input_mode = InputMode::MappingSourceSelect;
+                    }
+                    _ => {}
+                },
             }
         }
     }
@@ -1071,27 +1155,57 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 fn ui(f: &mut ratatui::Frame, app: &mut App) {
     let chunks = Layout::default()
         .direction(Direction::Vertical)
-        .constraints([
-            Constraint::Length(3), // Navigation Tabs
-            Constraint::Length(3), // Filter-Bar / Status
-            Constraint::Min(0),    // Hauptinhalt
-        ].as_ref())
+        .constraints(
+            [
+                Constraint::Length(3), // Navigation Tabs
+                Constraint::Length(3), // Filter-Bar / Status
+                Constraint::Min(0),    // Hauptinhalt
+            ]
+            .as_ref(),
+        )
         .split(f.area());
 
-    let titles = vec!["1. Buchungsliste", "2. Monat & Kategorie", "3. Jahressummen & Avg"];
+    let titles = vec![
+        "1. Buchungsliste",
+        "2. Monat & Kategorie",
+        "3. Jahressummen & Avg",
+    ];
     let tabs = Tabs::new(titles)
-        .block(Block::default().borders(Borders::ALL).title(" Bank Ausgaben TUI (Vim: h/j/k/l | Tabs: Tab/Left/Right oder [/]) "))
+        .block(
+            Block::default()
+                .borders(Borders::ALL)
+                .title(" Bank Ausgaben TUI (Vim: h/j/k/l | Tabs: Tab/Left/Right oder [/]) "),
+        )
         .select(app.tab_index)
         .style(Style::default().fg(Color::White))
-        .highlight_style(Style::default().fg(Color::Yellow).add_modifier(Modifier::BOLD));
+        .highlight_style(
+            Style::default()
+                .fg(Color::Yellow)
+                .add_modifier(Modifier::BOLD),
+        );
 
     f.render_widget(tabs, chunks[0]);
 
-    let min_str = app.filter_min_amount.map(|v| format!("{:.2}€", v)).unwrap_or("-".to_string());
-    let max_str = app.filter_max_amount.map(|v| format!("{:.2}€", v)).unwrap_or("-".to_string());
-    let start_str = app.filter_start_date.map(|d| d.format("%d.%m.%Y").to_string()).unwrap_or("-".to_string());
-    let end_str = app.filter_end_date.map(|d| d.format("%d.%m.%Y").to_string()).unwrap_or("-".to_string());
-    let category_str = app.filter_category.clone().unwrap_or_else(|| "Alle".to_string());
+    let min_str = app
+        .filter_min_amount
+        .map(|v| format!("{:.2}€", v))
+        .unwrap_or("-".to_string());
+    let max_str = app
+        .filter_max_amount
+        .map(|v| format!("{:.2}€", v))
+        .unwrap_or("-".to_string());
+    let start_str = app
+        .filter_start_date
+        .map(|d| d.format("%d.%m.%Y").to_string())
+        .unwrap_or("-".to_string());
+    let end_str = app
+        .filter_end_date
+        .map(|d| d.format("%d.%m.%Y").to_string())
+        .unwrap_or("-".to_string());
+    let category_str = app
+        .filter_category
+        .clone()
+        .unwrap_or_else(|| "Alle".to_string());
 
     let filter_text = match app.input_mode {
         InputMode::SearchText => format!("SUCHE TEXT > {}_", app.input_buffer),
@@ -1120,8 +1234,16 @@ fn ui(f: &mut ratatui::Frame, app: &mut App) {
     };
 
     let filter_p = Paragraph::new(filter_text)
-        .block(Block::default().borders(Borders::ALL).title(" Filter & Mapping Steuerung "))
-        .style(if app.input_mode != InputMode::Normal { Style::default().fg(Color::Yellow) } else { Style::default().fg(Color::Cyan) });
+        .block(
+            Block::default()
+                .borders(Borders::ALL)
+                .title(" Filter & Mapping Steuerung "),
+        )
+        .style(if app.input_mode != InputMode::Normal {
+            Style::default().fg(Color::Yellow)
+        } else {
+            Style::default().fg(Color::Cyan)
+        });
     f.render_widget(filter_p, chunks[1]);
 
     match app.tab_index {
@@ -1135,8 +1257,7 @@ fn ui(f: &mut ratatui::Frame, app: &mut App) {
         render_category_select_popup(f, app);
     }
 
-    if app.input_mode == InputMode::FilterMenu
-        || filter_menu_edit_index(&app.input_mode).is_some()
+    if app.input_mode == InputMode::FilterMenu || filter_menu_edit_index(&app.input_mode).is_some()
     {
         render_filter_menu_popup(f, app);
     }
@@ -1193,7 +1314,11 @@ fn render_filter_menu_popup(f: &mut ratatui::Frame, app: &mut App) {
 
     let list = List::new(items)
         .block(Block::default().borders(Borders::ALL).title(title))
-        .highlight_style(Style::default().bg(Color::DarkGray).add_modifier(Modifier::BOLD))
+        .highlight_style(
+            Style::default()
+                .bg(Color::DarkGray)
+                .add_modifier(Modifier::BOLD),
+        )
         .highlight_symbol("▶ ");
 
     f.render_widget(Clear, popup_area);
@@ -1214,15 +1339,24 @@ fn render_filter_category_popup(f: &mut ratatui::Frame, app: &mut App) {
     let y = area.y + area.height.saturating_sub(popup_height) / 2;
     let popup_area = Rect::new(x, y, popup_width, popup_height);
 
-    let mut items: Vec<ListItem> = vec![
-        ListItem::new("Alle Kategorien")
-            .style(Style::default().fg(Color::Green).add_modifier(Modifier::BOLD)),
-    ];
+    let mut items: Vec<ListItem> = vec![ListItem::new("Alle Kategorien").style(
+        Style::default()
+            .fg(Color::Green)
+            .add_modifier(Modifier::BOLD),
+    )];
     items.extend(categories.iter().map(|c| ListItem::new(c.clone())));
 
     let list = List::new(items)
-        .block(Block::default().borders(Borders::ALL).title(" Buchungsliste filtern | j/k Enter | Esc "))
-        .highlight_style(Style::default().bg(Color::DarkGray).add_modifier(Modifier::BOLD))
+        .block(
+            Block::default()
+                .borders(Borders::ALL)
+                .title(" Buchungsliste filtern | j/k Enter | Esc "),
+        )
+        .highlight_style(
+            Style::default()
+                .bg(Color::DarkGray)
+                .add_modifier(Modifier::BOLD),
+        )
         .highlight_symbol("▶ ");
 
     f.render_widget(Clear, popup_area);
@@ -1248,13 +1382,24 @@ fn render_category_select_popup(f: &mut ratatui::Frame, app: &mut App) {
         .map(|c| ListItem::new(c.clone()))
         .collect();
     items.push(
-        ListItem::new("+ Neue Kategorie anlegen")
-            .style(Style::default().fg(Color::Green).add_modifier(Modifier::BOLD)),
+        ListItem::new("+ Neue Kategorie anlegen").style(
+            Style::default()
+                .fg(Color::Green)
+                .add_modifier(Modifier::BOLD),
+        ),
     );
 
     let list = List::new(items)
-        .block(Block::default().borders(Borders::ALL).title(" Kategorie wählen | j/k Enter | n neu | Esc "))
-        .highlight_style(Style::default().bg(Color::DarkGray).add_modifier(Modifier::BOLD))
+        .block(
+            Block::default()
+                .borders(Borders::ALL)
+                .title(" Kategorie wählen | j/k Enter | n neu | Esc "),
+        )
+        .highlight_style(
+            Style::default()
+                .bg(Color::DarkGray)
+                .add_modifier(Modifier::BOLD),
+        )
         .highlight_symbol("▶ ");
 
     f.render_widget(Clear, popup_area);
@@ -1288,7 +1433,14 @@ fn with_pinned_first<T>(items: impl IntoIterator<Item = T>, offset: usize) -> Ve
 }
 
 fn render_list_tab(f: &mut ratatui::Frame, app: &mut App, area: Rect) {
-    let all_headers = ["Datum", "Empfänger/Auftraggeber", "Kategorie", "Betrag", "Buchungstext", "Verwendungszweck"];
+    let all_headers = [
+        "Datum",
+        "Empfänger/Auftraggeber",
+        "Kategorie",
+        "Betrag",
+        "Buchungstext",
+        "Verwendungszweck",
+    ];
     let all_constraints = [
         Constraint::Length(12),
         Constraint::Length(25),
@@ -1300,7 +1452,13 @@ fn render_list_tab(f: &mut ratatui::Frame, app: &mut App, area: Rect) {
 
     let header_cells: Vec<Cell> = all_headers
         .iter()
-        .map(|h| Cell::from(*h).style(Style::default().fg(Color::Cyan).add_modifier(Modifier::BOLD)))
+        .map(|h| {
+            Cell::from(*h).style(
+                Style::default()
+                    .fg(Color::Cyan)
+                    .add_modifier(Modifier::BOLD),
+            )
+        })
         .collect();
 
     let visible_headers = slice_cells(header_cells, app.scroll_x_tab0);
@@ -1323,15 +1481,23 @@ fn render_list_tab(f: &mut ratatui::Frame, app: &mut App, area: Rect) {
 
     let table = Table::new(rows, visible_constraints)
         .header(header)
-        .block(Block::default().borders(Borders::ALL).title(format!(" Ausgaben Liste ({}) | Vertikal: j/k, Horizontal: h/l ", app.filtered_transactions.len())))
-        .row_highlight_style(Style::default().bg(Color::DarkGray).add_modifier(Modifier::BOLD));
+        .block(Block::default().borders(Borders::ALL).title(format!(
+            " Ausgaben Liste ({}) | Vertikal: j/k, Horizontal: h/l ",
+            app.filtered_transactions.len()
+        )))
+        .row_highlight_style(
+            Style::default()
+                .bg(Color::DarkGray)
+                .add_modifier(Modifier::BOLD),
+        );
 
     f.render_stateful_widget(table, area, &mut app.table_state);
 }
 
 fn render_monthly_tab(f: &mut ratatui::Frame, app: &App, area: Rect) {
     if app.filtered_transactions.is_empty() {
-        let p = Paragraph::new("Keine Ausgaben vorhanden.").block(Block::default().borders(Borders::ALL));
+        let p = Paragraph::new("Keine Ausgaben vorhanden.")
+            .block(Block::default().borders(Borders::ALL));
         f.render_widget(p, area);
         return;
     }
@@ -1342,7 +1508,11 @@ fn render_monthly_tab(f: &mut ratatui::Frame, app: &App, area: Rect) {
     for tx in &app.filtered_transactions {
         let month_key = tx.date.format("%Y-%m").to_string();
         categories_set.insert(tx.category.clone());
-        *monthly_cat.entry(month_key).or_default().entry(tx.category.clone()).or_insert(0) += tx.amount_cents;
+        *monthly_cat
+            .entry(month_key)
+            .or_default()
+            .entry(tx.category.clone())
+            .or_insert(0) += tx.amount_cents;
     }
 
     let categories: Vec<String> = categories_set.into_iter().collect();
@@ -1359,7 +1529,13 @@ fn render_monthly_tab(f: &mut ratatui::Frame, app: &App, area: Rect) {
 
     let header_cells: Vec<Cell> = header_titles
         .into_iter()
-        .map(|h| Cell::from(h).style(Style::default().fg(Color::Cyan).add_modifier(Modifier::BOLD)))
+        .map(|h| {
+            Cell::from(h).style(
+                Style::default()
+                    .fg(Color::Cyan)
+                    .add_modifier(Modifier::BOLD),
+            )
+        })
         .collect();
 
     let visible_headers = with_pinned_first(header_cells, app.scroll_x_tab1);
@@ -1376,23 +1552,31 @@ fn render_monthly_tab(f: &mut ratatui::Frame, app: &App, area: Rect) {
         for cat in &categories {
             let val = cat_map.get(cat).copied().unwrap_or(0);
             month_total += val;
-            row_cells.push(Cell::from(format!("-{:.2}", val as f64 / 100.0).replace('.', ",")));
+            row_cells.push(Cell::from(
+                format!("-{:.2}", val as f64 / 100.0).replace('.', ","),
+            ));
         }
 
-        row_cells.push(Cell::from(format!("-{:.2} €", month_total as f64 / 100.0).replace('.', ",")).style(Style::default().fg(Color::Red).add_modifier(Modifier::BOLD)));
+        row_cells.push(
+            Cell::from(format!("-{:.2} €", month_total as f64 / 100.0).replace('.', ","))
+                .style(Style::default().fg(Color::Red).add_modifier(Modifier::BOLD)),
+        );
         rows.push(Row::new(with_pinned_first(row_cells, app.scroll_x_tab1)));
     }
 
-    let table = Table::new(rows, visible_constraints)
-        .header(header)
-        .block(Block::default().borders(Borders::ALL).title(" Ausgaben pro Monat & Kategorie | Vertikal: j/k, Horizontal: h/l, 1. Spalte fix "));
+    let table = Table::new(rows, visible_constraints).header(header).block(
+        Block::default().borders(Borders::ALL).title(
+            " Ausgaben pro Monat & Kategorie | Vertikal: j/k, Horizontal: h/l, 1. Spalte fix ",
+        ),
+    );
 
     f.render_widget(table, area);
 }
 
 fn render_annual_avg_tab(f: &mut ratatui::Frame, app: &App, area: Rect) {
     if app.filtered_transactions.is_empty() {
-        let p = Paragraph::new("Keine Ausgaben vorhanden.").block(Block::default().borders(Borders::ALL));
+        let p = Paragraph::new("Keine Ausgaben vorhanden.")
+            .block(Block::default().borders(Borders::ALL));
         f.render_widget(p, area);
         return;
     }
@@ -1406,7 +1590,11 @@ fn render_annual_avg_tab(f: &mut ratatui::Frame, app: &App, area: Rect) {
         let month_key = tx.date.format("%Y-%m").to_string();
         years_set.insert(year_key.clone());
         months_set.insert(month_key);
-        *cat_annual.entry(tx.category.clone()).or_default().entry(year_key).or_insert(0) += tx.amount_cents;
+        *cat_annual
+            .entry(tx.category.clone())
+            .or_default()
+            .entry(year_key)
+            .or_insert(0) += tx.amount_cents;
     }
 
     let years: Vec<String> = years_set.into_iter().collect();
@@ -1426,7 +1614,13 @@ fn render_annual_avg_tab(f: &mut ratatui::Frame, app: &App, area: Rect) {
 
     let header_cells: Vec<Cell> = header_titles
         .into_iter()
-        .map(|h| Cell::from(h).style(Style::default().fg(Color::Cyan).add_modifier(Modifier::BOLD)))
+        .map(|h| {
+            Cell::from(h).style(
+                Style::default()
+                    .fg(Color::Cyan)
+                    .add_modifier(Modifier::BOLD),
+            )
+        })
         .collect();
 
     let visible_headers = with_pinned_first(header_cells, app.scroll_x_tab2);
@@ -1446,28 +1640,55 @@ fn render_annual_avg_tab(f: &mut ratatui::Frame, app: &App, area: Rect) {
             let val = yr_map.get(y).copied().unwrap_or(0);
             cat_total += val;
             *year_totals.entry(y.clone()).or_default() += val;
-            row_cells.push(Cell::from(format!("-{:.2}", val as f64 / 100.0).replace('.', ",")));
+            row_cells.push(Cell::from(
+                format!("-{:.2}", val as f64 / 100.0).replace('.', ","),
+            ));
         }
 
         grand_total += cat_total;
         let avg_monthly = (cat_total as f64 / num_months) / 100.0;
 
-        row_cells.push(Cell::from(format!("-{:.2} €", cat_total as f64 / 100.0).replace('.', ",")).style(Style::default().fg(Color::Red)));
-        row_cells.push(Cell::from(format!("-{:.2} €", avg_monthly).replace('.', ",")).style(Style::default().fg(Color::Yellow).add_modifier(Modifier::BOLD)));
+        row_cells.push(
+            Cell::from(format!("-{:.2} €", cat_total as f64 / 100.0).replace('.', ","))
+                .style(Style::default().fg(Color::Red)),
+        );
+        row_cells.push(
+            Cell::from(format!("-{:.2} €", avg_monthly).replace('.', ",")).style(
+                Style::default()
+                    .fg(Color::Yellow)
+                    .add_modifier(Modifier::BOLD),
+            ),
+        );
 
         rows.push(Row::new(with_pinned_first(row_cells, app.scroll_x_tab2)));
     }
 
-    let mut total_cells = vec![Cell::from("GESAMT").style(Style::default().add_modifier(Modifier::BOLD))];
+    let mut total_cells =
+        vec![Cell::from("GESAMT").style(Style::default().add_modifier(Modifier::BOLD))];
     for y in &years {
         let val = year_totals.get(y).copied().unwrap_or(0);
-        total_cells.push(Cell::from(format!("-{:.2}", val as f64 / 100.0).replace('.', ",")).style(Style::default().add_modifier(Modifier::BOLD)));
+        total_cells.push(
+            Cell::from(format!("-{:.2}", val as f64 / 100.0).replace('.', ","))
+                .style(Style::default().add_modifier(Modifier::BOLD)),
+        );
     }
     let total_avg_monthly = (grand_total as f64 / num_months) / 100.0;
-    total_cells.push(Cell::from(format!("-{:.2} €", grand_total as f64 / 100.0).replace('.', ",")).style(Style::default().fg(Color::Red).add_modifier(Modifier::BOLD)));
-    total_cells.push(Cell::from(format!("-{:.2} €", total_avg_monthly).replace('.', ",")).style(Style::default().fg(Color::Yellow).add_modifier(Modifier::BOLD)));
-    
-    rows.push(Row::new(with_pinned_first(total_cells, app.scroll_x_tab2)).style(Style::default().bg(Color::Rgb(30, 30, 30))));
+    total_cells.push(
+        Cell::from(format!("-{:.2} €", grand_total as f64 / 100.0).replace('.', ","))
+            .style(Style::default().fg(Color::Red).add_modifier(Modifier::BOLD)),
+    );
+    total_cells.push(
+        Cell::from(format!("-{:.2} €", total_avg_monthly).replace('.', ",")).style(
+            Style::default()
+                .fg(Color::Yellow)
+                .add_modifier(Modifier::BOLD),
+        ),
+    );
+
+    rows.push(
+        Row::new(with_pinned_first(total_cells, app.scroll_x_tab2))
+            .style(Style::default().bg(Color::Rgb(30, 30, 30))),
+    );
 
     let table = Table::new(rows, visible_constraints)
         .header(header)
@@ -1699,10 +1920,7 @@ mod config_tests {
         let config = Config {
             csv_dir: "/data".to_string(),
             ignore_payees: vec!["Umbuchung".to_string()],
-            categories: BTreeMap::from([(
-                "Lebensmittel".to_string(),
-                vec!["rewe".to_string()],
-            )]),
+            categories: BTreeMap::from([("Lebensmittel".to_string(), vec!["rewe".to_string()])]),
             report_path: "report.html".to_string(),
             report_pdf: true,
         };

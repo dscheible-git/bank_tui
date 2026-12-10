@@ -3,6 +3,7 @@
 //! that a folder sync (e.g. Nextcloud) makes it available on a phone.
 
 use std::{
+    cmp::Reverse,
     collections::{BTreeMap, BTreeSet},
     fmt::Write as _,
     fs, io,
@@ -38,11 +39,7 @@ pub fn generate(
         }
     }
 
-    Ok(Some(ReportOutcome {
-        html,
-        pdf,
-        warning,
-    }))
+    Ok(Some(ReportOutcome { html, pdf, warning }))
 }
 
 /// Writes only the HTML report (fast, typically a few milliseconds).
@@ -61,8 +58,7 @@ pub fn generate_html(
     }
 
     let html = render(transactions);
-    write_atomic(&html_path, &html)
-        .map_err(|e| format!("{}: {}", html_path.display(), e))?;
+    write_atomic(&html_path, &html).map_err(|e| format!("{}: {}", html_path.display(), e))?;
 
     Ok(Some(html_path))
 }
@@ -103,7 +99,12 @@ pub fn write_pdf(html_path: &Path, pdf_path: &Path) -> Result<(), String> {
     let _ = fs::create_dir_all(&profile);
 
     let mut last_error = String::from("kein Chromium gefunden (chromium/google-chrome)");
-    for bin in ["chromium", "chromium-browser", "google-chrome", "google-chrome-stable"] {
+    for bin in [
+        "chromium",
+        "chromium-browser",
+        "google-chrome",
+        "google-chrome-stable",
+    ] {
         let result = Command::new(bin)
             .arg("--headless=new")
             .arg("--disable-gpu")
@@ -123,11 +124,7 @@ pub fn write_pdf(html_path: &Path, pdf_path: &Path) -> Result<(), String> {
                 return Ok(());
             }
             Ok(out) => {
-                last_error = format!(
-                    "{}: {}",
-                    bin,
-                    String::from_utf8_lossy(&out.stderr).trim().to_string()
-                );
+                last_error = format!("{}: {}", bin, String::from_utf8_lossy(&out.stderr).trim());
             }
             Err(e) => last_error = format!("{}: {}", bin, e),
         }
@@ -165,7 +162,7 @@ fn amount(cents: i64) -> String {
     let digits = euros.to_string();
     let mut grouped = String::with_capacity(digits.len() + digits.len() / 3);
     for (i, c) in digits.chars().enumerate() {
-        if i > 0 && (digits.len() - i) % 3 == 0 {
+        if i > 0 && (digits.len() - i).is_multiple_of(3) {
             grouped.push('.');
         }
         grouped.push(c);
@@ -241,12 +238,14 @@ fn aggregate(transactions: &[Transaction]) -> Aggregates {
             .or_default()
             .entry(tx.category.clone())
             .or_insert(0) += tx.amount_cents;
-        *month_counts.entry(tx.date.format("%Y-%m").to_string()).or_insert(0) += 1;
+        *month_counts
+            .entry(tx.date.format("%Y-%m").to_string())
+            .or_insert(0) += 1;
 
-        if first.map_or(true, |d| tx.date < d) {
+        if first.is_none_or(|d| tx.date < d) {
             first = Some(tx.date);
         }
-        if last.map_or(true, |d| tx.date > d) {
+        if last.is_none_or(|d| tx.date > d) {
             last = Some(tx.date);
         }
     }
@@ -259,7 +258,7 @@ fn aggregate(transactions: &[Transaction]) -> Aggregates {
             per_year,
         })
         .collect();
-    categories.sort_by(|a, b| b.total.cmp(&a.total));
+    categories.sort_by_key(|c| Reverse(c.total));
 
     let mut year_totals = BTreeMap::new();
     for cat in &categories {
@@ -463,17 +462,25 @@ fn render(transactions: &[Transaction]) -> String {
     html.push_str("<!doctype html>\n<html lang=\"de\">\n<head>\n<meta charset=\"utf-8\">\n");
     html.push_str("<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\n");
     html.push_str("<meta name=\"color-scheme\" content=\"light dark\">\n");
-    html.push_str("<meta name=\"theme-color\" content=\"#f6f7f9\" media=\"(prefers-color-scheme: light)\">\n");
-    html.push_str("<meta name=\"theme-color\" content=\"#12151a\" media=\"(prefers-color-scheme: dark)\">\n");
-    let _ = write!(html, "<title>Ausgaben – Stand {}</title>\n", escape(&generated));
+    html.push_str(
+        "<meta name=\"theme-color\" content=\"#f6f7f9\" media=\"(prefers-color-scheme: light)\">\n",
+    );
+    html.push_str(
+        "<meta name=\"theme-color\" content=\"#12151a\" media=\"(prefers-color-scheme: dark)\">\n",
+    );
+    let _ = writeln!(
+        html,
+        "<title>Ausgaben – Stand {}</title>",
+        escape(&generated)
+    );
     html.push_str("<style>");
     html.push_str(STYLE);
     html.push_str("</style>\n</head>\n<body id=\"top\">\n");
 
     html.push_str("<header>\n<h1>Ausgaben</h1>\n");
-    let _ = write!(
+    let _ = writeln!(
         html,
-        "<p class=\"sub\">Stand {} · {} · {} Buchungen</p>\n",
+        "<p class=\"sub\">Stand {} · {} · {} Buchungen</p>",
         escape(&generated),
         if agg.count == 0 {
             "keine Daten".to_string()
@@ -484,14 +491,14 @@ fn render(transactions: &[Transaction]) -> String {
     );
 
     html.push_str("<div class=\"cards\">\n");
-    let _ = write!(
+    let _ = writeln!(
         html,
-        "<div class=\"card\"><span>Gesamt</span><strong class=\"spent\">{}</strong></div>\n",
+        "<div class=\"card\"><span>Gesamt</span><strong class=\"spent\">{}</strong></div>",
         amount(agg.total_cents)
     );
-    let _ = write!(
+    let _ = writeln!(
         html,
-        "<div class=\"card\"><span>Ø pro Monat</span><strong class=\"spent\">{}</strong><small>{} Monate</small></div>\n",
+        "<div class=\"card\"><span>Ø pro Monat</span><strong class=\"spent\">{}</strong><small>{} Monate</small></div>",
         amount(avg_month),
         agg.month_count
     );
@@ -535,9 +542,9 @@ fn render(transactions: &[Transaction]) -> String {
     render_month_table(&mut html, &agg);
     render_transaction_list(&mut html, transactions, &agg);
 
-    let _ = write!(
+    let _ = writeln!(
         html,
-        "<footer>bank_tui · automatisch erzeugt am {}</footer>\n",
+        "<footer>bank_tui · automatisch erzeugt am {}</footer>",
         escape(&generated)
     );
     html.push_str("<a href=\"#top\" class=\"totop\" id=\"totop\" aria-label=\"Nach oben\">↑</a>\n");
@@ -574,27 +581,35 @@ fn render_history_chart(html: &mut String, agg: &Aggregates) {
         month_label(&window[0].key)
     };
     let peak_text = peak
-        .map(|m| format!(" · Höchster Monat: {} ({})", month_label(&m.key), amount(m.total)))
+        .map(|m| {
+            format!(
+                " · Höchster Monat: {} ({})",
+                month_label(&m.key),
+                amount(m.total)
+            )
+        })
         .unwrap_or_default();
 
     html.push_str("<section id=\"verlauf\"><h2>Verlauf</h2><div class=\"card-block\">\n");
-    let _ = write!(
+    let _ = writeln!(
         html,
-        "<p class=\"hint\">Letzte {} Monate · {}{}</p>\n",
+        "<p class=\"hint\">Letzte {} Monate · {}{}</p>",
         window.len(),
         range,
         peak_text
     );
-    html.push_str("<div class=\"chart\" role=\"img\" aria-label=\"Monatlicher Ausgabenverlauf\">\n");
+    html.push_str(
+        "<div class=\"chart\" role=\"img\" aria-label=\"Monatlicher Ausgabenverlauf\">\n",
+    );
     for month in &window {
         let height = if max > 0 {
             month.total as f64 / max as f64 * 100.0
         } else {
             0.0
         };
-        let _ = write!(
+        let _ = writeln!(
             html,
-            "<div class=\"bar-item\" title=\"{} · {}\"><div class=\"col\" style=\"--h:{:.1}%\"></div><span class=\"lbl\">{}</span></div>\n",
+            "<div class=\"bar-item\" title=\"{} · {}\"><div class=\"col\" style=\"--h:{:.1}%\"></div><span class=\"lbl\">{}</span></div>",
             month_label(&month.key),
             amount(month.total),
             height,
@@ -612,11 +627,7 @@ fn render_category_table(html: &mut String, agg: &Aggregates) {
     html.push_str("<th class=\"num\">Gesamt</th><th class=\"num\">Ø/Monat</th><th>Anteil</th></tr></thead>\n<tbody>\n");
 
     for cat in &agg.categories {
-        let _ = write!(
-            html,
-            "<tr><td class=\"wrap\">{}</td>",
-            escape(&cat.name)
-        );
+        let _ = write!(html, "<tr><td class=\"wrap\">{}</td>", escape(&cat.name));
         for year in &agg.years {
             let v = cat.per_year.get(year).copied().unwrap_or(0);
             let _ = write!(html, "<td class=\"num\">{}</td>", amount(v));
@@ -627,9 +638,9 @@ fn render_category_table(html: &mut String, agg: &Aggregates) {
             0
         };
         let share = percent(cat.total, agg.total_cents);
-        let _ = write!(
+        let _ = writeln!(
             html,
-            "<td class=\"num spent\">{}</td><td class=\"num\">{}</td><td><div class=\"bar\" title=\"{:.1} %\"><span style=\"width:{:.1}%\"></span></div></td></tr>\n",
+            "<td class=\"num spent\">{}</td><td class=\"num\">{}</td><td><div class=\"bar\" title=\"{:.1} %\"><span style=\"width:{:.1}%\"></span></div></td></tr>",
             amount(cat.total),
             amount(avg),
             share,
@@ -676,21 +687,21 @@ fn render_category_cards(html: &mut String, agg: &Aggregates) {
                 }
             }
         }
-        let _ = write!(
+        let _ = writeln!(
             html,
             "<div class=\"cat-card\"><div class=\"cat-head\"><span class=\"cat-name\">{}</span><span class=\"cat-sum spent\">{}</span></div>\
 <div class=\"bar\"><span style=\"width:{:.1}%\"></span></div>\
-<div class=\"cat-meta\">{}</div></div>\n",
+<div class=\"cat-meta\">{}</div></div>",
             escape(&cat.name),
             amount(cat.total),
             share,
             escape(&meta)
         );
     }
-    let _ = write!(
+    let _ = writeln!(
         html,
         "<div class=\"cat-card total\"><div class=\"cat-head\"><span class=\"cat-name\">Gesamt</span><span class=\"cat-sum spent\">{}</span></div>\
-<div class=\"cat-meta\">{} Kategorien · {} Buchungen</div></div>\n",
+<div class=\"cat-meta\">{} Kategorien · {} Buchungen</div></div>",
         amount(agg.total_cents),
         agg.categories.len(),
         agg.count
@@ -723,9 +734,9 @@ fn render_month_table(html: &mut String, agg: &Aggregates) {
                 let _ = write!(html, "<td class=\"num\">{}</td>", amount(v));
             }
         }
-        let _ = write!(
+        let _ = writeln!(
             html,
-            "<td class=\"num spent\">{}</td></tr>\n",
+            "<td class=\"num spent\">{}</td></tr>",
             amount(row.total)
         );
     }
@@ -743,9 +754,9 @@ fn render_month_cards(html: &mut String, agg: &Aggregates) {
     html.push_str("<div class=\"card-block only-narrow\"><div class=\"month-acc\">\n");
     for (index, row) in agg.monthly.iter().rev().enumerate() {
         let open = if index == 0 { " open" } else { "" };
-        let _ = write!(
+        let _ = writeln!(
             html,
-            "<details class=\"month\"{open}><summary><span class=\"m-label\">{}<small>{} Buchungen</small></span><span class=\"m-sum spent\">{}</span></summary><div class=\"m-body\">\n",
+            "<details class=\"month\"{open}><summary><span class=\"m-label\">{}<small>{} Buchungen</small></span><span class=\"m-sum spent\">{}</span></summary><div class=\"m-body\">",
             month_label(&row.key),
             row.count,
             amount(row.total)
@@ -757,14 +768,14 @@ fn render_month_cards(html: &mut String, agg: &Aggregates) {
             .filter(|(_, value)| **value != 0)
             .map(|(name, value)| (name.as_str(), *value))
             .collect();
-        entries.sort_by(|a, b| b.1.cmp(&a.1));
+        entries.sort_by_key(|e| Reverse(e.1));
         let max = entries.first().map(|e| e.1).unwrap_or(1).max(1);
 
         for (name, value) in entries {
             let width = value as f64 / max as f64 * 100.0;
-            let _ = write!(
+            let _ = writeln!(
                 html,
-                "<div class=\"m-row\"><span class=\"m-fill\" style=\"width:{:.0}%\"></span><span class=\"m-cat\">{}</span><span class=\"m-amt\">{}<span class=\"m-pct\">{:.0}%</span></span></div>\n",
+                "<div class=\"m-row\"><span class=\"m-fill\" style=\"width:{:.0}%\"></span><span class=\"m-cat\">{}</span><span class=\"m-amt\">{}<span class=\"m-pct\">{:.0}%</span></span></div>",
                 width,
                 escape(name),
                 amount(value),
@@ -818,11 +829,8 @@ fn render_transaction_list(html: &mut String, transactions: &[Transaction], agg:
     html.push_str("<table id=\"tx\">\n<thead><tr><th>Datum</th><th>Empfänger / Auftraggeber</th><th>Kategorie</th><th class=\"num\">Betrag</th></tr></thead>\n<tbody>\n");
 
     for tx in transactions {
-        let search = format!(
-            "{} {} {} {}",
-            tx.payee, tx.text, tx.purpose, tx.category
-        )
-        .to_lowercase();
+        let search =
+            format!("{} {} {} {}", tx.payee, tx.text, tx.purpose, tx.category).to_lowercase();
         let detail = match (tx.text.trim(), tx.purpose.trim()) {
             ("", "") => String::new(),
             (text, "") => text.to_string(),
@@ -830,14 +838,14 @@ fn render_transaction_list(html: &mut String, transactions: &[Transaction], agg:
             (text, purpose) => format!("{} · {}", text, purpose),
         };
 
-        let _ = write!(
+        let _ = writeln!(
             html,
             "<tr data-c=\"{cat}\" data-s=\"{search}\" data-date=\"{date}\" data-cents=\"{cents}\">\
 <td class=\"c-date\">{date_de}</td>\
 <td class=\"c-payee payee\">{payee}</td>\
 <td class=\"c-cat\"><span class=\"chip{junk}\">{cat_raw}</span></td>\
 <td class=\"c-amount num spent\">-{amt}</td>\
-<td class=\"c-detail meta wrap\" title=\"{detail}\">{detail}</td></tr>\n",
+<td class=\"c-detail meta wrap\" title=\"{detail}\">{detail}</td></tr>",
             cat = escape(&tx.category),
             search = escape(&search),
             date = tx.date.format("%Y-%m-%d"),
@@ -938,7 +946,7 @@ mod tests {
         assert_eq!(amount(0), "0,00 €");
         assert_eq!(amount(5), "0,05 €");
         assert_eq!(amount(123_456), "1.234,56 €");
-        assert_eq!(amount(1_000_000_00), "1.000.000,00 €");
+        assert_eq!(amount(100_000_000), "1.000.000,00 €");
         assert_eq!(amount(-12_345), "-123,45 €");
     }
 
