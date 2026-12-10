@@ -118,6 +118,14 @@ fn assign_category(payee: &str, text: &str, purpose: &str, config: &Config) -> S
     "Unkategorisiert".to_string()
 }
 
+fn category_style(category: &str) -> Style {
+    if category == "Unkategorisiert" {
+        Style::default().fg(Color::Yellow)
+    } else {
+        Style::default().fg(Color::Green)
+    }
+}
+
 fn load_transactions_from_folder<P: AsRef<Path>>(dir: P, config: &Config) -> Vec<Transaction> {
     let mut seen_records: std::collections::HashMap<String, String> = std::collections::HashMap::new();
     let mut transactions = Vec::new();
@@ -1305,7 +1313,7 @@ fn render_list_tab(f: &mut ratatui::Frame, app: &mut App, area: Rect) {
         let all_row_cells = vec![
             Cell::from(tx.buchung.clone()),
             Cell::from(tx.payee.clone()),
-            Cell::from(tx.category.clone()).style(Style::default().fg(Color::Yellow)),
+            Cell::from(tx.category.clone()).style(category_style(&tx.category)),
             Cell::from(amount_str).style(Style::default().fg(Color::Red)),
             Cell::from(tx.text.clone()),
             Cell::from(tx.purpose.clone()),
@@ -1431,7 +1439,7 @@ fn render_annual_avg_tab(f: &mut ratatui::Frame, app: &App, area: Rect) {
     let mut grand_total = 0i64;
 
     for (cat, yr_map) in cat_annual.into_iter().skip(app.scroll_y_tab2) {
-        let mut row_cells = vec![Cell::from(cat)];
+        let mut row_cells = vec![Cell::from(cat.clone()).style(category_style(&cat))];
         let mut cat_total = 0i64;
 
         for y in &years {
@@ -1654,7 +1662,8 @@ mod tests {
 
 #[cfg(test)]
 mod table_tests {
-    use super::with_pinned_first;
+    use super::{category_style, with_pinned_first};
+    use ratatui::style::Color;
 
     #[test]
     fn pinned_first_column_survives_horizontal_scroll() {
@@ -1665,6 +1674,12 @@ mod table_tests {
             vec!["Kategorie", "2025", "2026"]
         );
         assert_eq!(with_pinned_first(columns, 99), vec!["Kategorie"]);
+    }
+
+    #[test]
+    fn category_style_marks_uncategorized_brown_and_categorized_green() {
+        assert_eq!(category_style("Unkategorisiert").fg, Some(Color::Yellow));
+        assert_eq!(category_style("Lebensmittel").fg, Some(Color::Green));
     }
 }
 
